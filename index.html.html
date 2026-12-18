@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpinLab｜旋轉平台彈性繫繩與斷裂安全模擬</title>
+  <style>
+    :root {
+      --bg-main: #0b1120;
+      --bg-card: #131c31;
+      --bg-card-alt: #18233d;
+      --bg-canvas: #090f1d;
+      --border: #1e2d4a;
+      --border-light: #2c4169;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --yellow: #facc15;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --font-sans: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 12px 16px;
+      background: rgba(24, 35, 61, 0.72);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .dot-emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot-rose { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+    .top-header {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(52, 211, 153, 0.14));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: clamp(1.18rem, 2.2vw, 1.52rem);
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .brand p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .right-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    .signal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-canvas);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .signal-bulb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .info-banner {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.8rem;
+      color: #bae6fd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card-alt);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #223459;
+      border-color: #3b5280;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: var(--cyan);
+      color: #ffffff;
+    }
+
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .btn-rose {
+      background: rgba(251, 113, 133, 0.15);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fda4af;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.48fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, rgba(30, 45, 74, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 45, 74, 0.35) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .sim-box { height: 480px; }
+    .fbd-box { height: 255px; }
+    .chart-box { height: 350px; padding: 8px; }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .kpi-val-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 1.34rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .kpi-unit {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .kpi-sub {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    .controls-body {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .timeline-box {
+      background: rgba(9, 15, 29, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .control-val {
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .control-bounds {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-dim);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e2d4a;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-main);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      margin-top: -6px;
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .steps-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step-card {
+      background: rgba(24, 35, 61, 0.65);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 0.82rem;
+    }
+
+    .step-card.amber { border-left-color: var(--amber); }
+    .step-card.emerald { border-left-color: var(--emerald); }
+    .step-card.rose { border-left-color: var(--rose); }
+
+    .step-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-math {
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      color: #cbd5e1;
+      line-height: 1.65;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      padding: 4px 0 12px;
+    }
+
+    @media (max-width: 1024px) {
+      .main-grid, .analysis-grid { grid-template-columns: 1fr; }
+      .params-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .container { padding: 10px; gap: 12px; }
+      .top-header { padding: 14px; }
+      .params-grid { grid-template-columns: 1fr; }
+      .sim-box { height: 350px; }
+      .fbd-box { height: 230px; }
+      .chart-box { height: 290px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card top-header">
+      <div class="header-row">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" stroke-opacity="0.35" />
+              <circle cx="12" cy="12" r="2.2" fill="#38bdf8" />
+              <path d="M12 12 L15 9.5 L16.5 11.5 L18.5 8.5" stroke="#f59e0b" />
+              <circle cx="19.5" cy="7.5" r="2.2" fill="#34d399" stroke="#0b1120" stroke-width="1" />
+            </svg>
+          </div>
+          <div>
+            <h1>SpinLab｜旋轉平台彈性繫繩與斷裂安全模擬</h1>
+            <p>參考課本例題 3-16 ＆ 3-17（n-t 座標系、彈性伸長與斷裂臨界）｜RailLab 風格互動儀表板[cite: 1]</p>
+          </div>
+        </div>
+
+        <div class="right-header-controls">
+          <div class="mode-switch" role="group" aria-label="物理計算模型">
+            <button id="btnBookModel" class="seg-btn active" type="button">課本模型 (r = r₀)</button>
+            <button id="btnSelfModel" class="seg-btn" type="button">自洽修正 (r = r₀ + Δx)</button>
+          </div>
+          <div id="signalBadge" class="signal-badge">
+            <span id="signalBulb" class="signal-bulb"></span>
+            <span id="signalText">安全運轉中</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="infoBanner" class="info-banner">
+        <span id="modelDescText">課本標準模型：向心加速度取 aₙ = v² / r₀，便於對照例題 3-16（伸長量）與例題 3-17（斷裂時間）。</span>
+        <span id="statusHintText" style="font-family:var(--font-mono);color:#fde68a;">t = 5.00 s（例題 3-16 基準點）</span>
+      </div>
+
+      <div class="toolbar">
+        <div class="btn-group">
+          <button id="btnPlayZero" class="btn btn-primary" type="button">▶ 從 t=0 播放加速</button>
+          <button id="btnJump316" class="btn btn-amber" type="button">例題 3-16 (t=5.0s)</button>
+          <button id="btnJumpBreak" class="btn btn-rose" type="button">跳至斷裂前 (t_break)</button>
+          <button id="btnReset" class="btn" type="button">↺ 重置預設</button>
+        </div>
+        <div class="btn-group">
+          <button id="btnPlayPause" class="btn" type="button">⏸ 暫停</button>
+          <button id="btnSpeedScale" class="btn" type="button">倍速：1x</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="dot dot-cyan"></span>
+            <span>俯視旋轉平台動態視圖</span>
+          </div>
+          <span id="simSubTag" style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);">張力達 T_max 斷裂後沿切線飛出</span>
+        </div>
+        <div class="canvas-wrap sim-box">
+          <canvas id="simCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span class="dot dot-emerald"></span>
+              <span>即時 n-t 自由體圖 (FBD)</span>
+            </div>
+            <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);">g = 9.81 m/s²[cite: 1]</span>
+          </div>
+          <div class="canvas-wrap fbd-box">
+            <canvas id="fbdCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">切線速度 v</div>
+            <div class="kpi-val-row">
+              <span id="kpiV" class="kpi-val" style="color:var(--emerald)">4.905</span>
+              <span class="kpi-unit">m/s</span>
+            </div>
+            <div id="kpiVSub" class="kpi-sub">aₜ = μₖg</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">向心張力 Fₙ</div>
+            <div class="kpi-val-row">
+              <span id="kpiFn" class="kpi-val" style="color:var(--cyan)">48.12</span>
+              <span class="kpi-unit">N</span>
+            </div>
+            <div id="kpiFnSub" class="kpi-sub">容許上限 T_max</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">伸長量 Δx / 總長 x</div>
+            <div class="kpi-val-row">
+              <span id="kpiDx" class="kpi-val" style="color:var(--amber)">0.160</span>
+              <span class="kpi-unit">m</span>
+            </div>
+            <div id="kpiXSub" class="kpi-sub">x = r₀ + Δx</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">斷裂時間 t_break</div>
+            <div class="kpi-val-row">
+              <span id="kpiTbreak" class="kpi-val" style="color:var(--rose)">7.21</span>
+              <span class="kpi-unit">s</span>
+            </div>
+            <div id="kpiVmaxSub" class="kpi-sub">v_max = √(T_max·r/m)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span class="dot dot-amber"></span>
+          <span>時間軸與物理參數推桿</span>
+        </div>
+        <span style="font-size:0.75rem;color:var(--text-muted);">拖動推桿即時連動模擬、FBD、曲線與計算推導</span>
+      </div>
+      <div class="controls-body">
+        <div class="timeline-box">
+          <div class="control-top">
+            <label for="sliderT">模擬時間 t</label>
+            <span id="valT" class="control-val">t = 5.00 s</span>
+          </div>
+          <input id="sliderT" type="range" min="0" max="10" step="0.01" value="5.00" />
+          <div class="control-bounds"><span>0.00 s</span><span id="boundTMax">10.0 s</span></div>
+        </div>
+
+        <div class="params-grid">
+          <div class="control-item">
+            <div class="control-top">
+              <label for="sliderK">彈性係數 k</label>
+              <span id="valK" class="control-val">300 N/m</span>
+            </div>
+            <input id="sliderK" type="range" min="50" max="800" step="10" value="300" />
+            <div class="control-bounds"><span>50</span><span>800 N/m</span></div>
+          </div>
+
+          <div class="control-item">
+            <div class="control-top">
+              <label for="sliderR0">繩索原長 r₀</label>
+              <span id="valR0" class="control-val">1.00 m</span>
+            </div>
+            <input id="sliderR0" type="range" min="0.50" max="2.00" step="0.05" value="1.00" />
+            <div class="control-bounds"><span>0.50</span><span>2.00 m</span></div>
+          </div>
+
+          <div class="control-item">
+            <div class="control-top">
+              <label for="sliderM">物體質量 m</label>
+              <span id="valM" class="control-val">2.0 kg</span>
+            </div>
+            <input id="sliderM" type="range" min="0.5" max="10.0" step="0.1" value="2.0" />
+            <div class="control-bounds"><span>0.5</span><span>10.0 kg</span></div>
+          </div>
+
+          <div class="control-item">
+            <div class="control-top">
+              <label for="sliderMu">動摩擦係數 μₖ</label>
+              <span id="valMu" class="control-val">0.10</span>
+            </div>
+            <input id="sliderMu" type="range" min="0.02" max="0.40" step="0.01" value="0.10" />
+            <div class="control-bounds"><span>0.02</span><span>0.40</span></div>
+          </div>
+
+          <div class="control-item">
+            <div class="control-top">
+              <label for="sliderTmax">最大容許張力 T_max</label>
+              <span id="valTmax" class="control-val">100 N</span>
+            </div>
+            <input id="sliderTmax" type="range" min="20" max="300" step="5" value="100" />
+            <div class="control-bounds"><span>20</span><span>300 N</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="analysis-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="dot dot-cyan"></span>
+            <span>張力 Fₙ(t) 時間歷程與斷裂門檻[cite: 1]</span>
+          </div>
+          <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--rose);">紅線：T_max / t_break</span>
+        </div>
+        <div class="canvas-wrap chart-box">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="dot dot-emerald"></span>
+            <span>自由體圖、運動方程式與結果檢查</span>
+          </div>
+          <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--cyan);">例題 3-16 ＆ 3-17</span>
+        </div>
+        <div id="stepsContainer" class="steps-body"></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      SpinLab｜旋轉平台彈性繫繩動力學模擬（例題 3-16 ＆ 3-17，RailLab 版面風格）[cite: 1, 2]
+    </footer>
+  </div>
+
+  <script>
+    const G = 9.81;
+
+    const state = {
+      k: 300,
+      r0: 1.00,
+      m: 2.0,
+      mu: 0.10,
+      Tmax: 100,
+      t: 5.00,
+      mode: "book", // "book" | "self"
+      isPlaying: false,
+      speedScale: 1.0,
+    };
+
+    let phys = {};
+
+    const el = {
+      btnBookModel: document.getElementById("btnBookModel"),
+      btnSelfModel: document.getElementById("btnSelfModel"),
+      signalBulb: document.getElementById("signalBulb"),
+      signalText: document.getElementById("signalText"),
+      modelDescText: document.getElementById("modelDescText"),
+      statusHintText: document.getElementById("statusHintText"),
+      btnPlayZero: document.getElementById("btnPlayZero"),
+      btnJump316: document.getElementById("btnJump316"),
+      btnJumpBreak: document.getElementById("btnJumpBreak"),
+      btnReset: document.getElementById("btnReset"),
+      btnPlayPause: document.getElementById("btnPlayPause"),
+      btnSpeedScale: document.getElementById("btnSpeedScale"),
+      simSubTag: document.getElementById("simSubTag"),
+      sliderT: document.getElementById("sliderT"),
+      sliderK: document.getElementById("sliderK"),
+      sliderR0: document.getElementById("sliderR0"),
+      sliderM: document.getElementById("sliderM"),
+      sliderMu: document.getElementById("sliderMu"),
+      sliderTmax: document.getElementById("sliderTmax"),
+      valT: document.getElementById("valT"),
+      valK: document.getElementById("valK"),
+      valR0: document.getElementById("valR0"),
+      valM: document.getElementById("valM"),
+      valMu: document.getElementById("valMu"),
+      valTmax: document.getElementById("valTmax"),
+      boundTMax: document.getElementById("boundTMax"),
+      kpiV: document.getElementById("kpiV"),
+      kpiVSub: document.getElementById("kpiVSub"),
+      kpiFn: document.getElementById("kpiFn"),
+      kpiFnSub: document.getElementById("kpiFnSub"),
+      kpiDx: document.getElementById("kpiDx"),
+      kpiXSub: document.getElementById("kpiXSub"),
+      kpiTbreak: document.getElementById("kpiTbreak"),
+      kpiVmaxSub: document.getElementById("kpiVmaxSub"),
+      stepsContainer: document.getElementById("stepsContainer"),
+      simCanvas: document.getElementById("simCanvas"),
+      fbdCanvas: document.getElementById("fbdCanvas"),
+      chartCanvas: document.getElementById("chartCanvas"),
+    };
+
+    function evaluateAt(params, timeSec, mode) {
+      const { k, r0, m, mu, Tmax } = params;
+      const Ft = mu * m * G;
+      const at = mu * G;
+
+      const dxMax = Tmax / k;
+      const rBreak = mode === "book" ? r0 : (r0 + dxMax);
+      const vMax = Math.sqrt((Tmax * rBreak) / m);
+      const tBreak = vMax / at;
+
+      const isBroken = timeSec > tBreak;
+      const tEff = isBroken ? tBreak : timeSec;
+      const vAtT = at * tEff;
+
+      let Fn, dx, x, an;
+      if (mode === "book") {
+        an = (vAtT * vAtT) / r0;
+        Fn = m * an;
+        dx = Fn / k;
+        x = r0 + dx;
+      } else {
+        const b = k * r0;
+        const disc = Math.max(0, b * b + 4 * k * m * vAtT * vAtT);
+        dx = (-b + Math.sqrt(disc)) / (2 * k);
+        x = r0 + dx;
+        Fn = k * dx;
+        an = Fn / m;
+      }
+
+      // 積分角位移
+      const segs = 20;
+      const dtSeg = tEff / segs;
+      let phi = 0;
+      for (let i = 0; i < segs; i++) {
+        const tm = (i + 0.5) * dtSeg;
+        const vm = at * tm;
+        let rm = r0;
+        if (mode === "self") {
+          const b = k * r0;
+          const dxm = (-b + Math.sqrt(Math.max(0, b * b + 4 * k * m * vm * vm))) / (2 * k);
+          rm = r0 + dxm;
+        }
+        phi += (vm / rm) * dtSeg;
+      }
+
+      const dtFly = isBroken ? (timeSec - tBreak) : 0;
+      const flyDist = vMax * dtFly;
+      const loadRatio = isBroken ? 1.0 : Math.min(1.0, Fn / Tmax);
+
+      return {
+        Ft,
+        at,
+        v: vAtT,
+        Fn: isBroken ? 0 : Fn,
+        rawFn: Fn,
+        dx: isBroken ? 0 : dx,
+        x: isBroken ? r0 : x,
+        dxMax,
+        rBreak,
+        vMax,
+        tBreak,
+        isBroken,
+        phi,
+        dtFly,
+        flyDist,
+        loadRatio,
+        tAxisMax: Math.max(10, Math.ceil((tBreak + 1.5) * 2) / 2),
+      };
+    }
+
+    function setupCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2, color, width = 2.4, dashed = false) {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 3) return;
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const head = Math.min(10, Math.max(6, len * 0.28));
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      if (dashed) ctx.setLineDash([5, 4]);
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSpring(ctx, x1, y1, x2, y2, color, coils = 11, amp = 4.5) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 6) return;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const lead = Math.min(12, len * 0.12);
+      const bodyLen = len - 2 * lead;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + ux * lead, y1 + uy * lead);
+      for (let i = 1; i <= coils; i++) {
+        const frac = (i - 0.5) / coils;
+        const side = i % 2 === 0 ? 1 : -1;
+        ctx.lineTo(
+          x1 + ux * (lead + frac * bodyLen) + nx * side * amp,
+          y1 + uy * (lead + frac * bodyLen) + ny * side * amp
+        );
+      }
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function loadColor(ratio) {
+      if (ratio >= 0.85) return "#fb7185";
+      if (ratio >= 0.55) return "#facc15";
+      return "#38bdf8";
+    }
+
+    function drawSimCanvas() {
+      const { ctx, w, h } = setupCanvas(el.simCanvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.53;
+      const maxR = Math.max(state.r0 + phys.dxMax + 0.5, 1.8);
+      const diskR = Math.min(w, h) * 0.41;
+      const pxPerM = diskR / maxR;
+
+      const r0Px = state.r0 * pxPerM;
+      const rBreakPx = (state.r0 + phys.dxMax) * pxPerM;
+      const rCurPx = phys.x * pxPerM;
+
+      // 轉盤本體
+      const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, diskR);
+      grad.addColorStop(0, "#172542");
+      grad.addColorStop(1, "#0d172a");
+      ctx.beginPath();
+      ctx.arc(cx, cy, diskR, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // 原長圓與斷裂警戒圓
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r0Px, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.65)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBreakPx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      const theta = -phys.phi;
+      const ux = Math.cos(theta);
+      const uy = Math.sin(theta);
+      const tx = Math.sin(theta);
+      const ty = -Math.cos(theta);
+
+      let objX, objY;
+      const col = loadColor(phys.loadRatio);
+
+      if (!phys.isBroken) {
+        objX = cx + ux * rCurPx;
+        objY = cy + uy * rCurPx;
+        drawSpring(ctx, cx, cy, objX, objY, col, 11, 4.2);
+
+        const vLen = Math.min(68, Math.max(12, phys.v * 8.5));
+        if (phys.v > 0.05) {
+          drawArrow(ctx, objX, objY, objX + tx * vLen, objY + ty * vLen, "#34d399", 2.5);
+        }
+        if (phys.Fn > 0.2) {
+          const fnLen = Math.min(72, Math.max(14, (phys.Fn / state.Tmax) * 68));
+          drawArrow(ctx, objX, objY, objX - ux * fnLen, objY - uy * fnLen, col, 2.8);
+        }
+      } else {
+        const breakX = cx + ux * rBreakPx;
+        const breakY = cy + uy * rBreakPx;
+        const recoil = Math.max(0.25, Math.exp(-phys.dtFly * 6));
+        drawSpring(ctx, cx, cy, cx + ux * (r0Px * recoil), cy + uy * (r0Px * recoil), "#fb7185", 8, 3.2);
+
+        objX = breakX + tx * (phys.flyDist * pxPerM);
+        objY = breakY + ty * (phys.flyDist * pxPerM);
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.75)";
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(breakX, breakY);
+        ctx.lineTo(objX, objY);
+        ctx.stroke();
+        ctx.restore();
+
+        const vLen = Math.min(68, Math.max(18, phys.v * 8.5));
+        drawArrow(ctx, objX, objY, objX + tx * vLen, objY + ty * vLen, "#34d399", 2.5);
+      }
+
+      // 中心軸與物體
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+
+      ctx.fillStyle = phys.isBroken ? "#fb7185" : "#e2e8f0";
+      ctx.strokeStyle = "#0b1120";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(objX - 10, objY - 10, 20, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // 左上角讀值卡
+      ctx.fillStyle = "rgba(11, 17, 32, 0.85)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(12, 12, 210, 50, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "700 12px var(--font-mono)";
+      ctx.textAlign = "left";
+      ctx.fillText(`t = ${state.t.toFixed(2)} s｜v = ${phys.v.toFixed(2)} m/s`, 22, 31);
+      ctx.fillStyle = phys.isBroken ? "#fb7185" : col;
+      ctx.fillText(phys.isBroken ? "狀態：已斷裂沿切線飛出" : `張力 Fₙ = ${phys.Fn.toFixed(1)} N`, 22, 49);
+    }
+
+    function drawFBDCanvas() {
+      const { ctx, w, h } = setupCanvas(el.fbdCanvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.44;
+      const cy = h * 0.56;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(22, cy);
+      ctx.lineTo(w * 0.78, cy);
+      ctx.moveTo(cx, 20);
+      ctx.lineTo(cx, h - 20);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = "700 11px var(--font-mono)";
+      ctx.fillStyle = "#38bdf8";
+      ctx.textAlign = "left";
+      ctx.fillText("+n (向心)", 16, cy - 8);
+      ctx.fillStyle = "#34d399";
+      ctx.textAlign = "center";
+      ctx.fillText("+t (切線)", cx, 15);
+
+      const ftLen = Math.min(68, Math.max(24, phys.Ft * 14));
+      drawArrow(ctx, cx, cy, cx, cy - ftLen, "#f59e0b", 2.6);
+      ctx.fillStyle = "#fcd34d";
+      ctx.textAlign = "left";
+      ctx.fillText(`Fₜ = ${phys.Ft.toFixed(2)} N`, cx + 8, cy - ftLen + 6);
+
+      if (!phys.isBroken && phys.Fn > 0.1) {
+        const fnLen = Math.min(cx - 28, Math.max(18, (phys.Fn / state.Tmax) * (cx - 38)));
+        const col = loadColor(phys.loadRatio);
+        drawArrow(ctx, cx, cy, cx - fnLen, cy, col, 3);
+        ctx.fillStyle = col;
+        ctx.textAlign = "center";
+        ctx.fillText(`Fₙ = ${phys.Fn.toFixed(1)} N`, cx - fnLen * 0.5, cy + 18);
+      } else if (phys.isBroken) {
+        ctx.fillStyle = "#fb7185";
+        ctx.font = "700 11px var(--font-sans)";
+        ctx.textAlign = "center";
+        ctx.fillText("Fₙ = 0（繩索已斷裂）", cx, cy + 26);
+      }
+
+      ctx.fillStyle = phys.isBroken ? "#fb7185" : "#e2e8f0";
+      ctx.strokeStyle = "#0b1120";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 9, cy - 9, 18, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawChartCanvas() {
+      const { ctx, w, h } = setupCanvas(el.chartCanvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 48, padR = 20, padT = 22, padB = 34;
+      const pw = w - padL - padR;
+      const phgt = h - padT - padB;
+      if (pw <= 10 || phgt <= 10) return;
+
+      const tMax = phys.tAxisMax;
+      const fnMax = Math.max(state.Tmax * 1.25, 120);
+
+      const xOf = (t) => padL + (t / tMax) * pw;
+      const yOf = (fn) => padT + phgt - (Math.min(fnMax, fn) / fnMax) * phgt;
+
+      ctx.strokeStyle = "rgba(30, 45, 74, 0.85)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (i / 4) * phgt;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + pw, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px var(--font-mono)";
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(fnMax * (1 - i / 4))}`, padL - 6, y + 3);
+      }
+
+      // T_max 水平紅線與 t_break 垂直紅線
+      const yTmax = yOf(state.Tmax);
+      const xBreak = xOf(phys.tBreak);
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.7)";
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(padL, yTmax);
+      ctx.lineTo(padL + pw, yTmax);
+      ctx.stroke();
+
+      if (phys.tBreak <= tMax) {
+        ctx.beginPath();
+        ctx.moveTo(xBreak, padT);
+        ctx.lineTo(xBreak, padT + phgt);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Fn(t) 曲線
+      ctx.beginPath();
+      const tEnd = Math.min(tMax, phys.tBreak);
+      for (let i = 0; i <= 80; i++) {
+        const ti = (i / 80) * tEnd;
+        const p = evaluateAt(state, ti, state.mode);
+        const px = xOf(ti);
+        const py = yOf(p.rawFn);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 當前時間點
+      const curX = xOf(state.t);
+      const curY = yOf(phys.Fn);
+      ctx.beginPath();
+      ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = phys.isBroken ? "#fb7185" : loadColor(phys.loadRatio);
+      ctx.fill();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px var(--font-mono)";
+      ctx.textAlign = "center";
+      ctx.fillText("0s", padL, padT + phgt + 16);
+      ctx.fillStyle = "#fda4af";
+      ctx.fillText(`${phys.tBreak.toFixed(2)}s`, xBreak, padT + phgt + 16);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(`${tMax}s`, padL + pw, padT + phgt + 16);
+    }
+
+    function renderSteps() {
+      const p = phys;
+      const isSelf = state.mode === "self";
+
+      const step3Text = p.isBroken
+        ? `繩索於 t = ${p.tBreak.toFixed(2)} s 達 T_max = ${state.Tmax} N 斷裂，Fₙ = 0、Δx 歸零。`
+        : (isSelf
+          ? `k(Δx)² + kr₀Δx − mv² = 0 ⇒ Δx = <strong>${p.dx.toFixed(3)} m</strong>、Fₙ = <strong>${p.Fn.toFixed(2)} N</strong>、x = <strong>${p.x.toFixed(2)} m</strong>`
+          : `Fₙ = m(v²/r₀) = <strong>${p.Fn.toFixed(2)} N</strong> ⇒ Δx = Fₙ/k = <strong>${p.dx.toFixed(3)} m</strong>、x = <strong>${p.x.toFixed(2)} m</strong>`);
+
+      el.stepsContainer.innerHTML = `
+        <div class="step-card amber">
+          <div class="step-title">
+            <span style="color:var(--amber)">1. 切線方向動力學（例題 3-16）</span>
+            <span style="font-size:0.72rem;color:var(--text-dim)">+t 方向</span>
+          </div>
+          <div class="step-math">
+            Fₜ = μₖmg = ${state.mu.toFixed(2)} × ${state.m.toFixed(1)} × 9.81 = <strong>${p.Ft.toFixed(2)} N</strong><br/>
+            aₜ = μₖg = <strong>${p.at.toFixed(3)} m/s²</strong> ⇒ v(t) = aₜ·t = <strong>${p.v.toFixed(3)} m/s</strong>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-title">
+            <span style="color:var(--cyan)">2. 法線向心力與彈性伸長</span>
+            <span style="font-size:0.72rem;color:var(--text-dim)">${isSelf ? "自洽修正" : "課本模型"}</span>
+          </div>
+          <div class="step-math">${step3Text}</div>
+        </div>
+
+        <div class="step-card rose">
+          <div class="step-title">
+            <span style="color:var(--rose)">3. 斷裂臨界與安全檢查（例題 3-17）</span>
+            <span style="font-size:0.72rem;color:var(--text-dim)">T_max = ${state.Tmax} N</span>
+          </div>
+          <div class="step-math">
+            v_max = <strong>${p.vMax.toFixed(2)} m/s</strong> ⇒ t_break = v_max / aₜ = <strong>${p.tBreak.toFixed(2)} s</strong><br/>
+            ${p.isBroken ? "目前狀態：已超過斷裂時間，物體沿切線等速飛出。" : `目前張力裕度：${Math.max(0, state.Tmax - p.Fn).toFixed(1)} N（剩餘 ${Math.max(0, p.tBreak - state.t).toFixed(2)} s）`}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateAll() {
+      phys = evaluateAt(state, state.t, state.mode);
+
+      el.sliderT.max = phys.tAxisMax.toFixed(1);
+      if (state.t > phys.tAxisMax) {
+        state.t = phys.tAxisMax;
+        phys = evaluateAt(state, state.t, state.mode);
+      }
+      el.sliderT.value = state.t.toFixed(2);
+      el.boundTMax.textContent = `${phys.tAxisMax.toFixed(1)} s`;
+
+      el.valT.textContent = `t = ${state.t.toFixed(2)} s`;
+      el.valK.textContent = `${state.k} N/m`;
+      el.valR0.textContent = `${state.r0.toFixed(2)} m`;
+      el.valM.textContent = `${state.m.toFixed(1)} kg`;
+      el.valMu.textContent = `${state.mu.toFixed(2)}`;
+      el.valTmax.textContent = `${state.Tmax} N`;
+
+      let bulbCol = "#34d399";
+      let badgeText = "安全運轉中";
+      if (phys.isBroken) {
+        bulbCol = "#fb7185";
+        badgeText = `已斷裂 (t > ${phys.tBreak.toFixed(2)}s)`;
+      } else if (phys.loadRatio >= 0.85) {
+        bulbCol = "#fb7185";
+        badgeText = "接近斷裂極限";
+      } else if (phys.loadRatio >= 0.55) {
+        bulbCol = "#facc15";
+        badgeText = "高張力警戒";
+      }
+      el.signalBulb.style.backgroundColor = bulbCol;
+      el.signalBulb.style.boxShadow = `0 0 10px ${bulbCol}`;
+      el.signalText.textContent = badgeText;
+
+      el.modelDescText.textContent = state.mode === "book"
+        ? "課本標準模型：向心加速度取 aₙ = v² / r₀，便於對照例題 3-16（伸長量）與例題 3-17（斷裂時間）。"
+        : "自洽修正模型：將伸長量 Δx 回饋至半徑 r = r₀ + Δx，求解 k(Δx)² + kr₀Δx − mv² = 0。";
+
+      el.statusHintText.textContent = phys.isBroken
+        ? `已斷裂（飛出 ${(state.t - phys.tBreak).toFixed(2)} s）`
+        : `距離斷裂尚餘 ${Math.max(0, phys.tBreak - state.t).toFixed(2)} s`;
+
+      el.kpiV.textContent = phys.v.toFixed(3);
+      el.kpiVSub.textContent = `aₜ = ${phys.at.toFixed(3)} m/s²`;
+      el.kpiFn.textContent = phys.Fn.toFixed(2);
+      el.kpiFnSub.textContent = `T_max = ${state.Tmax} N`;
+      el.kpiDx.textContent = phys.dx.toFixed(3);
+      el.kpiXSub.textContent = `總長 x = ${phys.x.toFixed(3)} m`;
+      el.kpiTbreak.textContent = phys.tBreak.toFixed(2);
+      el.kpiVmaxSub.textContent = `v_max = ${phys.vMax.toFixed(2)} m/s`;
+
+      el.btnPlayPause.textContent = state.isPlaying ? "⏸ 暫停" : "▶ 播放";
+      el.btnSpeedScale.textContent = `倍速：${state.speedScale}x`;
+
+      renderSteps();
+      drawSimCanvas();
+      drawFBDCanvas();
+      drawChartCanvas();
+    }
+
+    el.btnBookModel.addEventListener("click", () => {
+      state.mode = "book";
+      el.btnBookModel.classList.add("active");
+      el.btnSelfModel.classList.remove("active");
+      updateAll();
+    });
+
+    el.btnSelfModel.addEventListener("click", () => {
+      state.mode = "self";
+      el.btnSelfModel.classList.add("active");
+      el.btnBookModel.classList.remove("active");
+      updateAll();
+    });
+
+    el.btnPlayZero.addEventListener("click", () => {
+      state.t = 0;
+      state.isPlaying = true;
+      updateAll();
+    });
+
+    el.btnJump316.addEventListener("click", () => {
+      state.isPlaying = false;
+      state.t = 5.00;
+      updateAll();
+    });
+
+    el.btnJumpBreak.addEventListener("click", () => {
+      state.isPlaying = false;
+      const p = evaluateAt(state, 0, state.mode);
+      state.t = Math.max(0, Number((p.tBreak - 0.01).toFixed(2)));
+      updateAll();
+    });
+
+    el.btnPlayPause.addEventListener("click", () => {
+      if (!state.isPlaying && state.t >= phys.tAxisMax - 0.02) state.t = 0;
+      state.isPlaying = !state.isPlaying;
+      updateAll();
+    });
+
+    el.btnSpeedScale.addEventListener("click", () => {
+      state.speedScale = state.speedScale === 1.0 ? 0.5 : 1.0;
+      updateAll();
+    });
+
+    el.btnReset.addEventListener("click", () => {
+      state.k = 300; state.r0 = 1.00; state.m = 2.0; state.mu = 0.10; state.Tmax = 100;
+      state.t = 5.00; state.mode = "book"; state.isPlaying = false; state.speedScale = 1.0;
+      el.sliderK.value = state.k;
+      el.sliderR0.value = state.r0;
+      el.sliderM.value = state.m;
+      el.sliderMu.value = state.mu;
+      el.sliderTmax.value = state.Tmax;
+      el.btnBookModel.classList.add("active");
+      el.btnSelfModel.classList.remove("active");
+      updateAll();
+    });
+
+    el.sliderT.addEventListener("input", (e) => { state.isPlaying = false; state.t = parseFloat(e.target.value); updateAll(); });
+    el.sliderK.addEventListener("input", (e) => { state.k = parseFloat(e.target.value); updateAll(); });
+    el.sliderR0.addEventListener("input", (e) => { state.r0 = parseFloat(e.target.value); updateAll(); });
+    el.sliderM.addEventListener("input", (e) => { state.m = parseFloat(e.target.value); updateAll(); });
+    el.sliderMu.addEventListener("input", (e) => { state.mu = parseFloat(e.target.value); updateAll(); });
+    el.sliderTmax.addEventListener("input", (e) => { state.Tmax = parseFloat(e.target.value); updateAll(); });
+
+    let lastTs = 0;
+    function animate(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (state.isPlaying) {
+        state.t += dt * state.speedScale;
+        if (state.t >= phys.tAxisMax) {
+          state.t = phys.tAxisMax;
+          state.isPlaying = false;
+        }
+        updateAll();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", updateAll);
+    window.onload = () => {
+      updateAll();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
